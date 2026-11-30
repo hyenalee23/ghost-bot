@@ -1,0 +1,18 @@
+# 리눅스 서버에서 봇을 24시간 실행하고, 꺼지면 자동 재시작하는 systemd 설정
+# 설치: sudo cp deploy/ghostbot.service /etc/systemd/system/
+#       sudo systemctl enable --now ghostbot
+# 로그: journalctl -u ghostbot -f
+[Unit]
+Description=Lol-ibang ghost member bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/ghost-bot
+ExecStart=/home/ubuntu/ghost-bot/.venv/bin/python bot.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
