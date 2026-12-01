@@ -21,6 +21,19 @@ def _optional_int(name: str) -> int | None:
     return int(value) if value.isdigit() else None
 
 
+def _int_set(name: str) -> frozenset[int]:
+    """쉼표로 구분된 ID 목록. 비어 있으면 빈 집합."""
+    raw = os.getenv(name, "")
+    ids = set()
+    for part in raw.replace(" ", "").split(","):
+        if not part:
+            continue
+        if not part.isdigit():
+            raise SystemExit(f".env 파일의 {name} 값이 올바르지 않아요: {part}")
+        ids.add(int(part))
+    return frozenset(ids)
+
+
 def _bool(name: str, default: bool) -> bool:
     value = os.getenv(name, "").strip().lower()
     if not value:
@@ -32,7 +45,7 @@ def _bool(name: str, default: bool) -> bool:
 class Config:
     token: str
     guild_id: int
-    clan_role_id: int
+    clan_role_ids: frozenset[int]  # 비어 있으면 서버의 모든 멤버(봇 제외)를 관리
     admin_role_id: int
     admin_channel_id: int | None
     ghost_days: int
@@ -50,7 +63,7 @@ def load_config() -> Config:
     return Config(
         token=token,
         guild_id=_required_int("GUILD_ID"),
-        clan_role_id=_required_int("CLAN_ROLE_ID"),
+        clan_role_ids=_int_set("CLAN_ROLE_ID"),
         admin_role_id=_required_int("ADMIN_ROLE_ID"),
         admin_channel_id=_optional_int("ADMIN_CHANNEL_ID"),
         ghost_days=_optional_int("GHOST_DAYS") or 45,

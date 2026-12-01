@@ -27,7 +27,11 @@ PAGE_SIZE = 10
 
 # ------------------------------------------------------------------ helpers
 def is_clan_member(member: discord.Member) -> bool:
-    return not member.bot and any(r.id == cfg.clan_role_id for r in member.roles)
+    if member.bot:
+        return False
+    if not cfg.clan_role_ids:  # 클랜원 역할을 지정하지 않으면 모든 멤버가 대상
+        return True
+    return any(r.id in cfg.clan_role_ids for r in member.roles)
 
 
 def voice_channel_id(member: discord.Member, state: discord.VoiceState | None) -> int | None:
