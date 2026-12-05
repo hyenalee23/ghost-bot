@@ -47,6 +47,7 @@ class Config:
     guild_id: int
     clan_role_ids: frozenset[int]  # 비어 있으면 서버의 모든 멤버(봇 제외)를 관리
     admin_role_id: int
+    vip_admin_role_ids: frozenset[int]  # 후원 명령어를 쓸 역할 (비우면 ADMIN_ROLE_ID)
     admin_channel_id: int | None
     ghost_days: int
     activity_minutes: int
@@ -65,6 +66,7 @@ def load_config() -> Config:
         guild_id=_required_int("GUILD_ID"),
         clan_role_ids=_int_set("CLAN_ROLE_ID"),
         admin_role_id=_required_int("ADMIN_ROLE_ID"),
+        vip_admin_role_ids=_int_set("VIP_ADMIN_ROLE_IDS"),
         admin_channel_id=_optional_int("ADMIN_CHANNEL_ID"),
         ghost_days=_optional_int("GHOST_DAYS") or 45,
         activity_minutes=_optional_int("ACTIVITY_MINUTES") or 5,
