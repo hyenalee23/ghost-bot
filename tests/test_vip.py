@@ -170,3 +170,14 @@ def test_parse_helpers():
     assert parse_month("2027-01", today) == (2027, 1)
     with pytest.raises(ValueError):
         parse_month("13", today)
+
+
+def test_all_time_totals_across_months(env):
+    svc, clock = env
+    give(svc, A, 30000, date(2026, 12, 3))
+    clock.set(2027, 1, 10)
+    give(svc, A, 20000, date(2027, 1, 5))
+    r = give(svc, B, 10000, date(2027, 1, 6))
+    svc.delete_donation(r.donation.id, ADMIN)
+    assert svc.all_time_totals() == {A: 50000}
+    assert svc.first_donation_date() == date(2026, 12, 3)

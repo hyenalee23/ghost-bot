@@ -160,25 +160,50 @@ class VipCog(commands.Cog):
                           f"마지막 갱신 {now.month}/{now.day} {now:%H:%M}")
         return e
 
+    def total_embed(self) -> discord.Embed:
+        now = self.svc.now()
+        totals = sorted(self.svc.all_time_totals().items(), key=lambda kv: (-kv[1], kv[0]))
+        vips = {v.user_id for v in self.svc.vip_members()}
+        lines = [f"**{i}.** <@{u}> · {won(t)}" + (" · 👑" if u in vips else "")
+                 for i, (u, t) in enumerate(totals[:STATUS_MAX_ROWS], start=1)]
+        if len(totals) > STATUS_MAX_ROWS:
+            lines.append(f"… 외 {len(totals) - STATUS_MAX_ROWS}명")
+        first = self.svc.first_donation_date()
+        e = discord.Embed(
+            title="전체 누적 후원 현황",
+            description="\n".join(lines) or "아직 후원 기록이 없어요.",
+            color=discord.Color.dark_gold(),
+        )
+        since = f"{first:%Y-%m-%d}부터 · " if first else ""
+        e.set_footer(text=f"{since}누적 합계 {won(sum(t for _, t in totals))} · 후원자 {len(totals)}명 · "
+                          f"👑 현재 VIP · 마지막 갱신 {now.month}/{now.day} {now:%H:%M}")
+        return e
+
+    async def _upsert_message(self, channel: discord.TextChannel, key: str, embed: discord.Embed):
+        """저장된 메시지를 고치고, 없거나 지워졌으면 새로 올려 ID를 저장한다."""
+        message_id = self.svc.int_setting(key)
+        try:
+            if message_id:
+                try:
+                    msg = await channel.fetch_message(message_id)
+                    await msg.edit(content=None, embed=embed, allowed_mentions=NO_PING)
+                    return
+                except discord.NotFound:
+                    pass  # 메시지가 지워짐 → 새로 올린다
+            msg = await channel.send(embed=embed, allowed_mentions=NO_PING)
+            self.svc.set_setting(key, msg.id)
+        except discord.HTTPException as e:
+            log.warning("현황 메시지 갱신 실패 (%s): %s", key, e)
+
     async def refresh_status(self):
-        channel = self._channel("status_channel_id")
-        if channel is None:
-            return
+        """월 후원 현황 + 전체 누적 현황 메시지를 갱신. 누적 채널을 따로 정하지 않으면 현황 채널에 함께 둔다."""
+        status_channel = self._channel("status_channel_id")
+        total_channel = self._channel("total_channel_id") or status_channel
         async with self._status_lock:
-            embed = self.status_embed()
-            message_id = self.svc.int_setting("status_message_id")
-            try:
-                if message_id:
-                    try:
-                        msg = await channel.fetch_message(message_id)
-                        await msg.edit(content=None, embed=embed, allowed_mentions=NO_PING)
-                        return
-                    except discord.NotFound:
-                        pass  # 메시지가 지워짐 → 새로 올린다
-                msg = await channel.send(embed=embed, allowed_mentions=NO_PING)
-                self.svc.set_setting("status_message_id", msg.id)
-            except discord.HTTPException as e:
-                log.warning("현황 메시지 갱신 실패: %s", e)
+            if status_channel is not None:
+                await self._upsert_message(status_channel, "status_message_id", self.status_embed())
+            if total_channel is not None:
+                await self._upsert_message(total_channel, "total_message_id", self.total_embed())
 
     # ------------------------------------------------------------ 정산
     async def run_settlement(self, y: int, m: int, auto: bool):
@@ -368,13 +393,15 @@ class VipCog(commands.Cog):
     @app_commands.command(name="vip설정", description="VIP 기준과 역할·채널을 설정합니다. 값 없이 실행하면 현재 설정을 봅니다 (운영진)")
     @app_commands.describe(기준금액="VIP 기준 월 후원 금액(원)", 조기부여="이번 달 기준 달성 즉시 VIP를 줄지",
                            vip역할="VIP 역할", 로그채널="처리 결과를 남길 채널 (운영진 전용 권장)",
-                           현황채널="누적 현황 메시지를 둘 채널", 회수예정일수="말일 며칠 전부터 '회수 예정'을 표시할지")
+                           현황채널="월 후원 현황 메시지를 둘 채널",
+                           누적채널="전체 누적 현황 메시지를 둘 채널 (비우면 현황 채널에 함께)", 회수예정일수="말일 며칠 전부터 '회수 예정'을 표시할지")
     @app_commands.guild_only()
     async def vip_settings(self, interaction: discord.Interaction,
                            기준금액: app_commands.Range[int, 1000, 100_000_000] | None = None,
                            조기부여: bool | None = None, vip역할: discord.Role | None = None,
                            로그채널: discord.TextChannel | None = None,
                            현황채널: discord.TextChannel | None = None,
+                           누적채널: discord.TextChannel | None = None,
                            회수예정일수: app_commands.Range[int, 0, 27] | None = None):
         if not await self.check_admin(interaction):
             return
@@ -402,7 +429,13 @@ class VipCog(commands.Cog):
         if 현황채널 is not None:
             self.svc.set_setting("status_channel_id", 현황채널.id)
             self.svc.set_setting("status_message_id", None)  # 새 채널에 새 메시지
+            if not self.svc.int_setting("total_channel_id"):
+                self.svc.set_setting("total_message_id", None)
             changed.append(f"현황 채널 → {현황채널.mention}")
+        if 누적채널 is not None:
+            self.svc.set_setting("total_channel_id", 누적채널.id)
+            self.svc.set_setting("total_message_id", None)
+            changed.append(f"누적 현황 채널 → {누적채널.mention}")
         if 회수예정일수 is not None:
             self.svc.set_setting("warn_days", 회수예정일수)
             changed.append(f"회수 예정 표시 → 말일 {회수예정일수}일 전부터")
@@ -417,6 +450,7 @@ class VipCog(commands.Cog):
             f"VIP 역할: {mention('vip_role_id', '<@&{}>')}",
             f"로그 채널: {mention('log_channel_id', '<#{}>')}",
             f"현황 채널: {mention('status_channel_id', '<#{}>')}",
+            f"누적 현황 채널: {mention('total_channel_id', '<#{}>') if self.svc.int_setting('total_channel_id') else '현황 채널과 같음'}",
             f"회수 예정 표시: 말일 {self.svc.warn_days}일 전부터",
             f"마지막 정산: {self.svc.get_setting('last_settled_month') or '없음'}",
         ]

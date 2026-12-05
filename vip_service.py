@@ -249,6 +249,19 @@ class VipService:
         ).fetchall()
         return {r[0]: r[1] for r in rows}
 
+    def all_time_totals(self) -> dict[int, int]:
+        rows = self.conn.execute(
+            "SELECT user_id, SUM(amount) FROM vip_donations WHERE guild_id=? AND deleted_at IS NULL "
+            "GROUP BY user_id", (self.guild_id,)
+        ).fetchall()
+        return {r[0]: r[1] for r in rows}
+
+    def first_donation_date(self) -> date | None:
+        row = self.conn.execute(
+            "SELECT MIN(donated_on) FROM vip_donations WHERE guild_id=? AND deleted_at IS NULL", (self.guild_id,)
+        ).fetchone()
+        return date.fromisoformat(row[0]) if row and row[0] else None
+
     def month_total(self, user_id: int, y: int, m: int) -> int:
         return self.month_totals(y, m).get(user_id, 0)
 
