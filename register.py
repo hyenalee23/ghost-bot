@@ -17,7 +17,7 @@ NO_PING = discord.AllowedMentions.none()
 # ------------------------------------------------------------------ 설정 (여기만 고치면 형식이 바뀜)
 MEMBER_NICK_FORMAT = "{riot_id} {tier} {lines}"  # 예: Hide on bush#KR1 D MID/TOP
 FRIEND_NICK_FORMAT = "{riot_id} 지인"
-ALT_NICK_FORMAT = "{riot_id} 부계정"
+ALT_NICK_FORMAT = "{riot_id} 부계정"  # riot_id = 본계정의 닉네임#태그
 LINE_SEPARATOR = "/"  # 주라인과 부라인 사이
 NICK_MAX = 32  # 디스코드 서버 닉네임 최대 길이
 MASTER_BAND = 100  # 마스터 점수 구간 크기 (0~100 → M1, 101~200 → M2 ...)
@@ -27,7 +27,7 @@ PANEL_TEXT = (
     "아래 버튼을 눌러 등록해주세요. 등록하면 서버 닉네임이 자동으로 바뀝니다.\n\n"
     "**회원등록**: 롤이방 회원\n"
     "**지인등록**: 회원의 지인\n"
-    "**부계정 등록**: 회원의 부계정\n\n"
+    "**부계정 등록**: 폰·PC 등에서 따로 접속하는 디스코드 부계정 (본계정 닉네임#태그를 적어주세요)\n\n"
     "• 티어는 영문 한 글자로 적어주세요: I B S G P E D / GM / C (단계 숫자는 안 적어도 돼요)\n"
     "• 모든 라인을 가시는 분은 주라인에 ALL 이라고 적어주세요.\n"
     "• 마스터는 티어 칸에 점수(LP)까지 적어주세요. 예: M 250\n"
@@ -202,9 +202,9 @@ class FriendModal(discord.ui.Modal, title="지인등록"):
 
 
 class AltModal(discord.ui.Modal, title="부계정 등록"):
-    riot_id = discord.ui.TextInput(label="부계정 닉네임#태그", placeholder=RIOT_PLACEHOLDER, max_length=40)
-    main_account = discord.ui.TextInput(label="본계정 닉네임", placeholder="롤이방에 등록된 본계정 닉네임",
-                                        max_length=40)
+    """폰·PC에서 따로 접속하는 디스코드 부계정. 본계정의 롤 닉네임#태그로 닉네임을 맞춘다."""
+    riot_id = discord.ui.TextInput(label="본계정 닉네임#태그", max_length=40,
+                                   placeholder="본계정에 등록한 롤 닉네임#태그 (예: Hide on bush#KR1)")
 
     def __init__(self, cog: "RegisterCog"):
         super().__init__()
@@ -212,8 +212,22 @@ class AltModal(discord.ui.Modal, title="부계정 등록"):
 
     async def on_submit(self, interaction: discord.Interaction):
         reg = build_simple(self.riot_id.value, ALT_NICK_FORMAT)
-        await self.cog.finish(interaction, KIND_ALT, reg, self.cog.cfg.alt_role_id,
-                              extra=f"본계정: {self.main_account.value.strip()}")
+        extra = None
+        if reg.nickname and interaction.guild:
+            main = find_main_account(interaction.guild, parse_riot_id(self.riot_id.value), interaction.user.id)
+            extra = f"본계정: {main.mention}" if main else "본계정: 서버에서 못 찾음 (닉네임 확인 필요)"
+        await self.cog.finish(interaction, KIND_ALT, reg, self.cog.cfg.alt_role_id, extra=extra)
+
+
+def find_main_account(guild: discord.Guild, riot_id: str, exclude_id: int) -> discord.Member | None:
+    """서버 닉네임이 '본계정 닉네임#태그 ...'로 시작하는 회원(부계정 제외)을 찾는다."""
+    key = riot_id.lower()
+    for m in guild.members:
+        name = m.display_name.lower()
+        if m.id != exclude_id and not m.bot and (name == key or name.startswith(key + " ")) \
+                and "부계정" not in name:
+            return m
+    return None
 
 
 class RegisterPanel(discord.ui.View):

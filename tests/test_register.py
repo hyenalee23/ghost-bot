@@ -57,7 +57,7 @@ def test_too_long_nickname():
 
 def test_friend_and_alt():
     assert build_simple("친구닉#KR1", FRIEND_NICK_FORMAT).nickname == "친구닉#KR1 지인"
-    assert build_simple("부캐닉#KR1", ALT_NICK_FORMAT).nickname == "부캐닉#KR1 부계정"
+    assert build_simple("Hide on bush#KR1", ALT_NICK_FORMAT).nickname == "Hide on bush#KR1 부계정"
     assert build_simple("태그없음", ALT_NICK_FORMAT).errors
 
 
@@ -65,3 +65,14 @@ def test_tier_aliases():
     for text, code in [("diamond", "D"), ("plat", "P"), ("에메", "E"), ("master 50", "M1"),
                        ("GM", "GM"), ("iron4", "I"), ("Bronze 2", "B"), ("실버", "S")]:
         assert parse_tier(text) == code
+
+
+def test_find_main_account():
+    from types import SimpleNamespace as N
+    from register import find_main_account
+    members = [N(id=1, bot=False, display_name="Hide on bush#KR1 부계정"),
+               N(id=2, bot=False, display_name="Hide on bush#KR12 D MID"),
+               N(id=3, bot=False, display_name="Hide on bush#KR1 D MID/TOP")]
+    guild = N(members=members)
+    assert find_main_account(guild, "hide on bush#kr1", exclude_id=9).id == 3
+    assert find_main_account(guild, "없는닉#KR1", exclude_id=9) is None
