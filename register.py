@@ -257,15 +257,15 @@ class RegisterPanel(discord.ui.View):
         super().__init__(timeout=None)
         self.cog = cog
 
-    @discord.ui.button(label="회원등록", style=discord.ButtonStyle.primary, custom_id="register:member")
+    @discord.ui.button(label="회원등록", emoji="🙋", style=discord.ButtonStyle.primary, custom_id="register:member")
     async def member_button(self, interaction: discord.Interaction, _):
         await interaction.response.send_modal(MemberModal(self.cog))
 
-    @discord.ui.button(label="지인등록", style=discord.ButtonStyle.secondary, custom_id="register:friend")
+    @discord.ui.button(label="지인등록", emoji="🤝", style=discord.ButtonStyle.secondary, custom_id="register:friend")
     async def friend_button(self, interaction: discord.Interaction, _):
         await interaction.response.send_modal(FriendModal(self.cog))
 
-    @discord.ui.button(label="부계정 등록", style=discord.ButtonStyle.secondary, custom_id="register:alt")
+    @discord.ui.button(label="부계정 등록", emoji="👥", style=discord.ButtonStyle.secondary, custom_id="register:alt")
     async def alt_button(self, interaction: discord.Interaction, _):
         await interaction.response.send_modal(AltModal(self.cog))
 
