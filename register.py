@@ -16,8 +16,8 @@ NO_PING = discord.AllowedMentions.none()
 
 # ------------------------------------------------------------------ 설정 (여기만 고치면 형식이 바뀜)
 MEMBER_NICK_FORMAT = "{riot_id} {tier} {lines}"  # 예: Hide on bush#KR1 D MID/TOP
-FRIEND_NICK_FORMAT = "{riot_id} 지인"
-ALT_NICK_FORMAT = "{riot_id} 부계정"  # riot_id = 본계정의 닉네임#태그
+FRIEND_NICK_FORMAT = "{name} 지인"  # name = 소개해준 회원 닉네임
+ALT_NICK_FORMAT = "{name} 부계정"  # name = 본계정 이름
 LINE_SEPARATOR = "/"  # 주라인과 부라인 사이
 NICK_MAX = 32  # 디스코드 서버 닉네임 최대 길이
 MASTER_BAND = 100  # 마스터 점수 구간 크기 (0~100 → M1, 101~200 → M2 ...)
@@ -26,8 +26,8 @@ PANEL_TITLE = "📋 롤이방 회원등록"
 PANEL_TEXT = (
     "아래 버튼을 눌러 등록해주세요. 등록하면 서버 닉네임이 자동으로 바뀝니다.\n\n"
     "**회원등록**: 롤이방 회원\n"
-    "**지인등록**: 회원의 지인\n"
-    "**부계정 등록**: 폰·PC 등에서 따로 접속하는 디스코드 부계정 (본계정 닉네임#태그를 적어주세요)\n\n"
+    "**지인등록**: 회원의 지인 (소개해준 회원 닉네임만 적어주세요)\n"
+    "**부계정 등록**: 폰·PC 등에서 따로 접속하는 디스코드 부계정 (본계정 이름만 적어주세요)\n\n"
     "• 티어는 영문 한 글자로 적어주세요: I B S G P E D / GM / C (단계 숫자는 안 적어도 돼요)\n"
     "• 모든 라인을 가시는 분은 주라인에 ALL 이라고 적어주세요.\n"
     "• 마스터는 티어 칸에 점수(LP)까지 적어주세요. 예: M 250\n"
@@ -156,13 +156,25 @@ def build_member(riot_id: str, tier: str, main: str, sub: str = "") -> Registrat
     return Registration(_check_length(nick, errors), errors)
 
 
-def build_simple(riot_id: str, fmt: str) -> Registration:
+def parse_name(text: str) -> str:
+    """이름만 받는다. 태그(#...)를 붙여 적어도 떼어낸다. 비어 있으면 ValueError."""
+    name = re.sub(r"\s+", " ", (text or "").split("#")[0]).strip()
+    if not name:
+        raise ValueError("이름을 적어주세요.")
+    return name
+
+
+def build_simple(name: str, fmt: str) -> Registration:
     errors: list[str] = []
     try:
-        nick = fmt.format(riot_id=parse_riot_id(riot_id))
+        nick = fmt.format(name=parse_name(name))
     except ValueError as e:
         return Registration(None, [str(e)])
-    return Registration(_check_length(nick, errors), errors)
+    if len(nick) > NICK_MAX:
+        errors.append(f"서버 닉네임은 {NICK_MAX}자까지만 돼요. 지금 {len(nick)}자예요: `{nick}`\n"
+                      f"이름을 줄여서 다시 등록해주세요.")
+        return Registration(None, errors)
+    return Registration(nick, errors)
 
 
 # ------------------------------------------------------------------ 디스코드 화면
@@ -188,44 +200,40 @@ class MemberModal(discord.ui.Modal, title="회원등록"):
 
 
 class FriendModal(discord.ui.Modal, title="지인등록"):
-    riot_id = discord.ui.TextInput(label="닉네임#태그", placeholder=RIOT_PLACEHOLDER, max_length=40)
-    referrer = discord.ui.TextInput(label="소개해준 회원", placeholder="롤이방 회원의 닉네임", max_length=40)
+    referrer = discord.ui.TextInput(label="소개해준 회원 닉네임", placeholder="예) Hide on bush", max_length=30)
 
     def __init__(self, cog: "RegisterCog"):
         super().__init__()
         self.cog = cog
 
     async def on_submit(self, interaction: discord.Interaction):
-        reg = build_simple(self.riot_id.value, FRIEND_NICK_FORMAT)
-        await self.cog.finish(interaction, KIND_FRIEND, reg, self.cog.cfg.friend_role_id,
-                              extra=f"소개: {self.referrer.value.strip()}")
+        reg = build_simple(self.referrer.value, FRIEND_NICK_FORMAT)
+        extra = self.cog.who(interaction, self.referrer.value, reg, "소개 회원")
+        await self.cog.finish(interaction, KIND_FRIEND, reg, self.cog.cfg.friend_role_id, extra=extra)
 
 
 class AltModal(discord.ui.Modal, title="부계정 등록"):
-    """폰·PC에서 따로 접속하는 디스코드 부계정. 본계정의 롤 닉네임#태그로 닉네임을 맞춘다."""
-    riot_id = discord.ui.TextInput(label="본계정 닉네임#태그", max_length=40,
-                                   placeholder="본계정에 등록한 롤 닉네임#태그 (예: Hide on bush#KR1)")
+    """폰·PC에서 따로 접속하는 디스코드 부계정."""
+    main_name = discord.ui.TextInput(label="본계정 이름", placeholder="예) Hide on bush", max_length=30)
 
     def __init__(self, cog: "RegisterCog"):
         super().__init__()
         self.cog = cog
 
     async def on_submit(self, interaction: discord.Interaction):
-        reg = build_simple(self.riot_id.value, ALT_NICK_FORMAT)
-        extra = None
-        if reg.nickname and interaction.guild:
-            main = find_main_account(interaction.guild, parse_riot_id(self.riot_id.value), interaction.user.id)
-            extra = f"본계정: {main.mention}" if main else "본계정: 서버에서 못 찾음 (닉네임 확인 필요)"
+        reg = build_simple(self.main_name.value, ALT_NICK_FORMAT)
+        extra = self.cog.who(interaction, self.main_name.value, reg, "본계정")
         await self.cog.finish(interaction, KIND_ALT, reg, self.cog.cfg.alt_role_id, extra=extra)
 
 
-def find_main_account(guild: discord.Guild, riot_id: str, exclude_id: int) -> discord.Member | None:
-    """서버 닉네임이 '본계정 닉네임#태그 ...'로 시작하는 회원(부계정 제외)을 찾는다."""
-    key = riot_id.lower()
+def find_member_by_name(guild: discord.Guild, name: str, exclude_id: int) -> discord.Member | None:
+    """서버 닉네임이 '이름', '이름#태그 ...', '이름 ...'으로 시작하는 회원(지인·부계정 제외)을 찾는다."""
+    key = name.lower()
     for m in guild.members:
-        name = m.display_name.lower()
-        if m.id != exclude_id and not m.bot and (name == key or name.startswith(key + " ")) \
-                and "부계정" not in name:
+        dn = m.display_name.lower()
+        if m.id == exclude_id or m.bot or "부계정" in dn or "지인" in dn:
+            continue
+        if dn == key or dn.startswith(key + "#") or dn.startswith(key + " "):
             return m
     return None
 
@@ -315,6 +323,13 @@ class RegisterCog(commands.Cog):
                             + (f" · {extra}" if extra else "")
                             + (f"\n⚠️ {' / '.join(problems)}" if problems else ""))
         log.info("%s %s: %s %s", member, kind, reg.nickname, problems or "")
+
+    def who(self, interaction: discord.Interaction, name: str, reg: Registration, label: str) -> str | None:
+        """로그에 남길 '본계정/소개 회원: @멤버'. 서버에서 못 찾으면 그렇다고 적는다."""
+        if not reg.nickname or interaction.guild is None:
+            return None
+        m = find_member_by_name(interaction.guild, parse_name(name), interaction.user.id)
+        return f"{label}: {m.mention}" if m else f"{label}: 서버에서 못 찾음 (이름 확인 필요)"
 
     async def send_log(self, text: str):
         if not self.cfg.register_log_channel_id:
