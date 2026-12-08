@@ -11,6 +11,7 @@ from discord.ext import commands, tasks
 from config import KST, load_config
 from storage import Store
 from tracker import VoiceTracker, baseline, classify, inactive_days, utcnow
+from register import RegisterCog
 from vip_cog import VipCog
 from vip_service import VipService
 
@@ -80,6 +81,7 @@ def run_classify() -> None:
 @bot.event
 async def setup_hook():
     await bot.add_cog(VipCog(bot, cfg, VipService(store.conn, cfg.guild_id)))
+    await bot.add_cog(RegisterCog(bot, cfg))
     guild = discord.Object(id=cfg.guild_id)
     bot.tree.copy_global_to(guild=guild)
     await bot.tree.sync(guild=guild)

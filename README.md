@@ -1,4 +1,4 @@
-# 롤이방 관리 봇 (유령멤버 + VIP)
+# 롤이방 관리 봇 (유령멤버 + VIP + 회원등록)
 
 음성채널 활동을 기록하다가, 45일 동안 활동이 없는 클랜원을 유령멤버로 자동 분류하는 디스코드 봇입니다.
 멤버를 자동으로 퇴장시키지는 않습니다.
@@ -55,6 +55,25 @@
 2. 현황 채널에서 봇이 **메시지 보내기·링크 임베드·메시지 기록 보기**를 할 수 있게 합니다.
 3. `/vip설정 vip역할:@VIP 로그채널:#후원-로그 현황채널:#후원-현황`을 실행합니다.
 
+## 회원등록 패널
+
+운영진이 `/등록패널`을 쓰면 그 채널에 **회원등록 / 지인등록 / 부계정 등록** 버튼이 올라갑니다. 봇이 재시작해도 버튼은 계속 동작합니다.
+
+| 버튼 | 입력 칸 | 서버 닉네임 |
+|---|---|---|
+| 회원등록 | 닉네임#태그, 티어, 주라인, 부라인(선택) | `Hide on bush#KR1 D MID/TOP` |
+| 지인등록 | 닉네임#태그, 소개해준 회원 | `친구닉#KR1 지인` |
+| 부계정 등록 | 부계정 닉네임#태그, 본계정 닉네임 | `부캐닉#KR1 부계정` |
+
+- **티어**: I B S G P E D (단계 숫자는 버림), 그랜드마스터 `GM`, 챌린저 `C`. 한글·영문 별칭(다이아, 플레, 그마, diamond ...)도 받습니다.
+- **마스터**: 점수를 함께 적습니다. 100점 단위 구간으로 표기합니다 (0~100점 `M1`, 101~200점 `M2` ...). `M3`은 3점으로 봐서 `M1`입니다.
+- **라인**: `TOP` `JG` `MID` `AD` `SUP`. 모든 라인이면 주라인에 `ALL`을 적고, 이때 부라인은 무시합니다. 부라인에 `ALL`은 쓸 수 없고, 주라인과 같은 부라인은 무시합니다.
+- 틀린 칸은 한꺼번에 모아서 본인에게만 알려줍니다. 닉네임이 32자를 넘으면 줄여서 다시 등록하라고 안내합니다.
+- **역할**: 등록하면 그 등록의 역할(`MEMBER_ROLE_ID`, `FRIEND_ROLE_ID`, `ALT_ROLE_ID`)을 주고, 나머지 두 등록 역할과 `REGISTER_REMOVE_ROLE_IDS`의 역할은 뺍니다. 비워두면 닉네임만 바꿉니다.
+- `REGISTER_LOG_CHANNEL_ID`를 넣으면 등록 기록(소개 회원, 본계정 포함)을 그 채널에 남깁니다.
+- 닉네임 형식은 `register.py` 맨 위의 설정 상수에서 바꿀 수 있습니다.
+- 봇 역할에 **별명 관리**와 **역할 관리** 권한이 있어야 하고, 봇 역할이 등록 역할들보다 위에 있어야 합니다. 서버 주인의 닉네임은 봇이 바꿀 수 없습니다.
+
 ## 1. 디스코드 개발자 포털 설정
 
 1. https://discord.com/developers/applications 에서 **New Application**을 누릅니다.
@@ -63,7 +82,7 @@
    - 음성 상태(Voice States) 인텐트는 기본으로 켜져 있어서 따로 설정할 필요가 없습니다.
 4. **OAuth2 → URL Generator**에서 아래처럼 고릅니다.
    - Scopes: `bot`, `applications.commands`
-   - Bot Permissions: `View Channels`, `Send Messages`, `Embed Links`, `Read Message History`, `Manage Roles` (뒤의 두 개는 VIP 기능용)
+   - Bot Permissions: `View Channels`, `Send Messages`, `Embed Links`, `Read Message History`, `Manage Roles`, `Manage Nicknames` (뒤의 세 개는 VIP·회원등록 기능용)
 5. 만들어진 URL로 봇을 롤이방 서버에 초대합니다.
 6. 비공개 음성채널이 있다면, 봇이 그 채널도 볼 수 있게 권한을 줍니다. 봇이 볼 수 없는 채널의 활동은 기록되지 않습니다.
 
@@ -105,6 +124,7 @@ journalctl -u ghostbot -f              # 로그 보기
 | `tracker.py` | 접속 시간 측정, 유령멤버 분류 로직 |
 | `vip_service.py` | 후원 기록, 조기 부여, 월 정산 로직 (`vip_donations`, `vip_members`, `vip_settings` 테이블) |
 | `vip_cog.py` | VIP 명령어, 로그·현황 채널, 매월 1일 자동 정산 |
+| `register.py` | 회원등록 패널, 티어·라인 표기 규칙, 닉네임 형식 설정 |
 | `storage.py` | SQLite 데이터베이스 (`members`, `voice_sessions` 테이블) |
 | `config.py` | `.env` 설정 읽기 |
 | `tests/` | 명세서 예시 기반 테스트 |

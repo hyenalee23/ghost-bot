@@ -54,6 +54,11 @@ class Config:
     daily_check_hour_kst: int
     exclude_afk: bool
     db_path: str
+    member_role_id: int | None  # 회원등록 때 주는 역할
+    friend_role_id: int | None  # 지인등록 때 주는 역할
+    alt_role_id: int | None  # 부계정 등록 때 주는 역할
+    register_remove_role_ids: frozenset[int]  # 등록할 때 빼는 역할 (예: 미등록)
+    register_log_channel_id: int | None
 
 
 def load_config() -> Config:
@@ -73,4 +78,9 @@ def load_config() -> Config:
         daily_check_hour_kst=_optional_int("DAILY_CHECK_HOUR_KST") or 6,
         exclude_afk=_bool("EXCLUDE_AFK_CHANNEL", True),
         db_path=os.getenv("DB_PATH", "").strip() or "ghostbot.db",
+        member_role_id=_optional_int("MEMBER_ROLE_ID"),
+        friend_role_id=_optional_int("FRIEND_ROLE_ID"),
+        alt_role_id=_optional_int("ALT_ROLE_ID"),
+        register_remove_role_ids=_int_set("REGISTER_REMOVE_ROLE_IDS"),
+        register_log_channel_id=_optional_int("REGISTER_LOG_CHANNEL_ID"),
     )
