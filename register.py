@@ -20,6 +20,7 @@ FRIEND_NICK_FORMAT = "{name} 지인"  # name = 소개해준 회원 닉네임
 ALT_NICK_FORMAT = "{name} 부계정"  # name = 본계정 이름
 LINE_SEPARATOR = "/"  # 주라인과 부라인 사이
 NICK_MAX = 32  # 디스코드 서버 닉네임 최대 길이
+KAKAO_URL = "https://open.kakao.com/o/p287yCYi"  # 오카방 입장 버튼 링크
 MASTER_BAND = 100  # 마스터 점수 구간 크기 (0~100 → M1, 101~200 → M2 ...)
 
 PANEL_TITLE = "📋 롤이방 회원등록"
@@ -31,6 +32,7 @@ PANEL_TEXT = """\
 🤝 **지인등록** : 회원의 지인
 👥 **부계정 등록** : 회원이 따로 쓰는 디코 부계정
 > ⚠️ 롤 부계정이 아니라 **디스코드 계정**이에요! (예: PC·모바일 따로 접속)
+💬 **오카방 입장** : 멤버들과 소통하고 빠르게 방소식을 얻고싶다면 입장부탁해주세요.
 
 ━━━━━━━━━━━━━━━
 
@@ -256,6 +258,8 @@ class RegisterPanel(discord.ui.View):
     def __init__(self, cog: "RegisterCog"):
         super().__init__(timeout=None)
         self.cog = cog
+        # 링크 버튼: 누르면 봇을 거치지 않고 바로 오카방 링크가 열림
+        self.add_item(discord.ui.Button(label="오카방 입장", emoji="💬", url=KAKAO_URL))
 
     @discord.ui.button(label="회원등록", emoji="🙋", style=discord.ButtonStyle.primary, custom_id="register:member")
     async def member_button(self, interaction: discord.Interaction, _):
