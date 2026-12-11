@@ -1,7 +1,6 @@
 """회원등록 패널: 회원등록 / 지인등록 / 부계정 등록 버튼으로 서버 닉네임과 역할을 정한다."""
 
 import logging
-import math
 import re
 from dataclasses import dataclass
 
@@ -21,7 +20,7 @@ ALT_NICK_FORMAT = "{name} 부계정"  # name = 본계정 이름
 LINE_SEPARATOR = "/"  # 주라인과 부라인 사이
 NICK_MAX = 32  # 디스코드 서버 닉네임 최대 길이
 KAKAO_URL = "https://open.kakao.com/o/p287yCYi"  # 오카방 입장 버튼 링크
-MASTER_BAND = 100  # 마스터 점수 구간 크기 (0~100 → M1, 101~200 → M2 ...)
+MASTER_BAND = 100  # 마스터 점수 구간: 백의 자리 숫자 (0~199 → M1, 200~299 → M2, 700~799 → M7 ...)
 
 PANEL_TITLE = "📋 롤이방 회원등록"
 PANEL_TEXT = """\
@@ -98,7 +97,7 @@ def parse_tier(text: str) -> str:
     if not digits:
         raise ValueError(MASTER_NEEDS_SCORE)
     score = int(digits)
-    return f"M{max(1, math.ceil(score / MASTER_BAND))}"
+    return f"M{max(1, score // MASTER_BAND)}"
 
 
 def parse_line(text: str, label: str) -> str | None:
